@@ -2,18 +2,18 @@
 
 #include <SimpleFOC.h>
 
+
+// ========================= POS SENSING ===============================
+
 MagneticSensorPWM sensor = MagneticSensorPWM(PA15, 40, 1000);
+void doPWM(){sensor.handlePWM();}
 
 void setup() {
   Serial.begin(115200);
 
   sensor.init();
+  sensor.enableInterrupt(doPWM);
   
-  // Override the default 1200us timeout to match your successful digital input test
-  sensor.timeout_us = 50000; 
-
-  // Do not call sensor.enableInterrupt() for blocking mode
-
   Serial.println("Sensor ready in blocking mode");
   _delay(1000);
 }
