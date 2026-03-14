@@ -1,18 +1,28 @@
 #include <Arduino.h>
 
-// put function declarations here:
-int myFunction(int, int);
+#include <SimpleFOC.h>
+
+MagneticSensorPWM sensor = MagneticSensorPWM(PA15, 40, 1000);
 
 void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+  Serial.begin(115200);
+
+  sensor.init();
+  
+  // Override the default 1200us timeout to match your successful digital input test
+  sensor.timeout_us = 50000; 
+
+  // Do not call sensor.enableInterrupt() for blocking mode
+
+  Serial.println("Sensor ready in blocking mode");
+  _delay(1000);
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-}
-
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+  sensor.update();
+  Serial.print(sensor.getAngle());
+  Serial.print("\t");
+  Serial.println(sensor.getVelocity());
+  
+  _delay(10); 
 }
