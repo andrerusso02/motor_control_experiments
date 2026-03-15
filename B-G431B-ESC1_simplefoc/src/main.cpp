@@ -8,27 +8,27 @@
 
 // ========================= POS SENSING ===============================
 
-MagneticSensorPWM sensor = MagneticSensorPWM(PA15, POS_SENSING_PWM_MIN, POS_SENSING_PWM_MAX);
-void doPWM(){sensor.handlePWM();}
+// MagneticSensorPWM sensor = MagneticSensorPWM(PA15, POS_SENSING_PWM_MIN, POS_SENSING_PWM_MAX);
+// void doPWM(){sensor.handlePWM();}
 
-void setup() {
-  Serial.begin(115200);
+// void setup() {
+//   Serial.begin(115200);
 
-  sensor.init();
-  sensor.enableInterrupt(doPWM);
+//   sensor.init();
+//   sensor.enableInterrupt(doPWM);
   
-  Serial.println("Sensor ready in blocking mode");
-  _delay(1000);
-}
+//   Serial.println("Sensor ready in blocking mode");
+//   _delay(1000);
+// }
 
-void loop() {
-  sensor.update();
-  Serial.print(sensor.getAngle());
-  Serial.print("\t");
-  Serial.println(sensor.getVelocity());
+// void loop() {
+//   sensor.update();
+//   Serial.print(sensor.getAngle());
+//   Serial.print("\t");
+//   Serial.println(sensor.getVelocity());
   
-  _delay(10); 
-}
+//   _delay(10); 
+// }
 
 
 // ========================= FIND MIN MAX ===============================
@@ -72,3 +72,43 @@ void loop() {
 
 
 // ========================= DRIVER TESTING ===============================
+
+#include <SimpleFOC.h>
+
+BLDCDriver6PWM driver = BLDCDriver6PWM(A_PHASE_UH, A_PHASE_UL, A_PHASE_VH, A_PHASE_VL, A_PHASE_WH, A_PHASE_WL);
+
+
+void setup() {
+
+  Serial.begin(115200);
+  _delay(5000);
+  SimpleFOCDebug::enable(&Serial);
+  
+  // power supply voltage [V]
+  driver.voltage_power_supply = 20.f;
+  // Max DC voltage allowed - default voltage_power_supply
+  driver.voltage_limit = 6.f;
+  // dead_zone [0,1] - default 0.02f - 2%
+  // driver.dead_zone = 0.05f;
+
+  // driver init
+  int ret = driver.init();
+  if (ret == 0) {
+    Serial.println("Driver init failed!");
+    while(1);
+  }
+  // enable driver
+  driver.enable();
+  Serial.println("Driver ready!");
+  _delay(1000);
+}
+
+void loop() {
+    // setting pwm
+    // phase A: 3V
+    // phase B: 6V
+    // phase C: 5V
+    driver.setPwm(3,6,5);
+    _delay(1000);
+    Serial.println("PWM set to 3V, 6V, 5V");
+}
