@@ -5,6 +5,10 @@
 #define POS_SENSING_PWM_MIN 31
 #define POS_SENSING_PWM_MAX 1046 
 
+# define N_PAIRS 18
+
+BLDCDriver6PWM driver = BLDCDriver6PWM(A_PHASE_UH, A_PHASE_UL, A_PHASE_VH, A_PHASE_VL, A_PHASE_WH, A_PHASE_WL);
+BLDCMotor motor = BLDCMotor(N_PAIRS);
 
 // ========================= POS SENSING ===============================
 
@@ -73,42 +77,131 @@
 
 // ========================= DRIVER TESTING ===============================
 
-#include <SimpleFOC.h>
 
-BLDCDriver6PWM driver = BLDCDriver6PWM(A_PHASE_UH, A_PHASE_UL, A_PHASE_VH, A_PHASE_VL, A_PHASE_WH, A_PHASE_WL);
 
+
+// void setup() {
+
+//   Serial.begin(115200);
+//   _delay(5000);
+//   SimpleFOCDebug::enable(&Serial);
+  
+//   // power supply voltage [V]
+//   driver.voltage_power_supply = 20.f;
+//   // Max DC voltage allowed - default voltage_power_supply
+//   driver.voltage_limit = 6.f;
+//   // dead_zone [0,1] - default 0.02f - 2%
+//   // driver.dead_zone = 0.05f;
+
+//   // driver init
+//   int ret = driver.init();
+//   if (ret == 0) {
+//     Serial.println("Driver init failed!");
+//     while(1);
+//   }
+//   // enable driver
+//   driver.enable();
+//   Serial.println("Driver ready!");
+//   _delay(1000);
+// }
+
+// void loop() {
+//     // setting pwm
+//     // phase A: 3V
+//     // phase B: 6V
+//     // phase C: 5V
+//     driver.setPwm(3,6,5);
+//     _delay(1000);
+//     Serial.println("PWM set to 3V, 6V, 5V");
+// }
+
+// ========================= OPEN LOOP TESTING ===============================
+
+
+// instantiate the commander
+Commander command = Commander(Serial);
+void doTarget(char* cmd) { command.scalar(&motor.target, cmd); }
+void doLimit(char* cmd) { command.scalar(&motor.voltage_limit, cmd); }
 
 void setup() {
 
+  // use monitoring with serial 
   Serial.begin(115200);
-  _delay(5000);
   SimpleFOCDebug::enable(&Serial);
-  
-  // power supply voltage [V]
-  driver.voltage_power_supply = 20.f;
-  // Max DC voltage allowed - default voltage_power_supply
-  driver.voltage_limit = 6.f;
-  // dead_zone [0,1] - default 0.02f - 2%
-  // driver.dead_zone = 0.05f;
 
-  // driver init
-  int ret = driver.init();
-  if (ret == 0) {
+  _delay(2000);
+
+  // driver config
+  // power supply voltage [V]
+  driver.voltage_power_supply = 20.f; //set your power supply voltage;
+  // limit the maximal dc voltage the driver can set
+  driver.voltage_limit = 6.f; //set your voltage limit; Usually half of power supply voltage is a good 
+  if(!driver.init()){
     Serial.println("Driver init failed!");
-    while(1);
+    return;
   }
-  // enable driver
-  driver.enable();
-  Serial.println("Driver ready!");
+  // link the motor and the driver
+  motor.linkDriver(&driver);
+
+  // limiting motor movements
+  // start very low for high resistance motors
+  // current = voltage / resistance, so try to be well under 1Amp
+  // default voltage_power_supply
+  motor.voltage_limit = 1.f;   // [V]
+ 
+  // open loop control config
+  motor.controller = MotionControlType::velocity_openloop;
+
+  // init motor hardware
+  if(!motor.init()){
+    Serial.println("Motor init failed!");
+    return;
+  }
+
+  // set the target velocity [rad/s]
+  motor.target = 6.28; // one rotation per second
+
+  // add target command T
+  command.add('T', doTarget, "target velocity");
+  command.add('L', doLimit, "voltage limit");
+
+  Serial.println("Motor ready!");
+  Serial.println("Set target velocity [rad/s]");
   _delay(1000);
 }
 
+int cnt_freq = 0;
+int time_prev = -1;
+
 void loop() {
-    // setting pwm
-    // phase A: 3V
-    // phase B: 6V
-    // phase C: 5V
-    driver.setPwm(3,6,5);
-    _delay(1000);
-    Serial.println("PWM set to 3V, 6V, 5V");
+
+  // loop FOC algorithm, should be called as 
+  // frequently as possible for best 
+  // performance (e.g. 1kHz+)
+  motor.loopFOC();
+
+  // open loop velocity movement
+  motor.move();
+
+  // user communication
+  command.run();
+
+  // monitoring
+  cnt_freq++;
+  if(cnt_freq >= 10000){
+    if (time_prev > 0){
+      unsigned long time_now = micros();
+      unsigned long loop_time = time_now - time_prev;
+      
+      Serial.print("Loop FOC frequency: ");
+      // Calculate frequency: (Number of loops * 1 million microseconds) / total time taken
+      Serial.print((10000.0f * 1000000.0f) / loop_time);
+      Serial.println(" Hz");
+      
+      time_prev = time_now;
+    } else {
+      time_prev = micros();
+    }
+    cnt_freq = 0; // Reset counter
+  }
 }
